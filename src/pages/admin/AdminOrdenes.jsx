@@ -6,24 +6,21 @@ function AdminOrdenes() {
   const [ordenes, setOrdenes] = useState([])
   const [ordenSeleccionada, setOrdenSeleccionada] = useState(null)
   const [cargando, setCargando] = useState(true)
+  const [errorConexion, setErrorConexion] = useState('')
 
   const cargarOrdenes = async () => {
     setCargando(true)
+    setErrorConexion('')
     try {
       const res = await api.get('/boletas')
-      if (res.data && Array.isArray(res.data)) {
-        setOrdenes(res.data)
-        setCargando(false)
-        return
-      }
+      setOrdenes(Array.isArray(res.data) ? res.data : [])
     } catch (err) {
-      console.warn("No se pudo cargar órdenes desde API Spring Boot, usando pedidos locales:", err.message)
+      console.error("Error al cargar órdenes desde API Spring Boot:", err.message)
+      setErrorConexion('No se pudo conectar con el servidor backend para obtener las órdenes.')
+      setOrdenes([])
+    } finally {
+      setCargando(false)
     }
-
-    // Fallback local si backend está desconectado
-    const pedidosLocales = JSON.parse(localStorage.getItem('pedidos')) || []
-    setOrdenes(pedidosLocales)
-    setCargando(false)
   }
 
   useEffect(() => {
@@ -54,6 +51,13 @@ function AdminOrdenes() {
           <i className="bi bi-arrow-clockwise me-1"></i> Actualizar
         </button>
       </div>
+
+      {errorConexion && (
+        <div className="alert alert-danger" role="alert">
+          <i className="bi bi-exclamation-triangle-fill me-2"></i>
+          {errorConexion}
+        </div>
+      )}
 
       <div className="card card-gamer p-3">
         <div className="table-responsive">

@@ -2,6 +2,16 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import Carrito from './Carrito';
+import api from '../js/api';
+
+vi.mock('../js/api', () => ({
+  default: {
+    get: vi.fn(),
+    post: vi.fn(),
+    put: vi.fn(),
+    delete: vi.fn(),
+  },
+}));
 
 const mockCambiarCantidad = vi.fn();
 const mockEliminarDelCarrito = vi.fn();
@@ -122,5 +132,29 @@ describe('Página <Carrito />', () => {
 
     expect(screen.getByText(/Descuento Duoc \(20%\):/i)).toBeInTheDocument();
     expect(screen.getByText(/✓ Descuento de Alumno Duoc \(20%\) aplicado a tu compra/i)).toBeInTheDocument();
+  });
+
+  it('5. Muestra error y no completa compra falsa si el backend falla', async () => {
+    api.post.mockRejectedValueOnce(new Error('Network Error'));
+    mockCarritoState = [
+      {
+        codigo: 'JM001',
+        nombre: 'Catan',
+        precio: 29990,
+        cantidad: 1,
+        stock: 10,
+      },
+    ];
+
+    render(
+      <MemoryRouter>
+        <Carrito />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /finalizar compra/i }));
+
+    expect(await screen.findByText(/No se pudo procesar la compra/i)).toBeInTheDocument();
+    expect(mockVaciarCarrito).not.toHaveBeenCalled();
   });
 });

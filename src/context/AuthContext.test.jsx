@@ -1,6 +1,16 @@
 import { render, screen, renderHook, act } from '@testing-library/react';
-import { describe, test, expect, beforeEach } from 'vitest';
+import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { AuthProvider, useAuth } from './AuthContext';
+import api from '../js/api';
+
+vi.mock('../js/api', () => ({
+  default: {
+    get: vi.fn(),
+    post: vi.fn(),
+    put: vi.fn(),
+    delete: vi.fn(),
+  },
+}));
 
 // Componente auxiliar para probar la disponibilidad del contexto
 const ComponenteDePrueba = () => {
@@ -20,6 +30,7 @@ const ComponenteDePrueba = () => {
 describe('Contexto AuthContext', () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.clearAllMocks();
   });
 
   test('1. Provee el contexto de autenticación correctamente a sus componentes hijos', () => {
@@ -43,6 +54,19 @@ describe('Contexto AuthContext', () => {
   });
 
   test('3. Permite iniciar sesión con credenciales válidas y cerrar sesión', async () => {
+    api.post.mockResolvedValueOnce({
+      data: {
+        token: 'jwt-token-mock',
+        id: 1,
+        username: 'admin',
+        nombre: 'Administrador',
+        email: 'admin@duoc.cl',
+        rol: 'ROLE_ADMIN',
+        puntos: 500,
+        esDuoc: true,
+      },
+    });
+
     const wrapper = ({ children }) => <AuthProvider>{children}</AuthProvider>;
     const { result } = renderHook(() => useAuth(), { wrapper });
 
@@ -62,6 +86,14 @@ describe('Contexto AuthContext', () => {
   });
 
   test('4. Registra un nuevo usuario con éxito y calcula descuento si es de Duoc', async () => {
+    api.post.mockResolvedValueOnce({
+      data: {
+        id: 4,
+        username: 'gamer@duocuc.cl',
+        mensaje: 'Usuario registrado exitosamente',
+      },
+    });
+
     const wrapper = ({ children }) => <AuthProvider>{children}</AuthProvider>;
     const { result } = renderHook(() => useAuth(), { wrapper });
 
@@ -78,5 +110,32 @@ describe('Contexto AuthContext', () => {
     expect(registroRes.ok).toBe(true);
     expect(registroRes.usuario.esDuoc).toBe(true);
     expect(registroRes.usuario.descuentoDuoc).toBe(true);
+  });
+
+  test('5. Rechaza login y registro si el backend no está disponible', async () => {
+    api.post.mockRejectedValue(new Error('fetch failed'));
+
+    const wrapper = ({ children }) => <AuthProvider>{children}</AuthProvider>;
+    const { result } = renderHook(() => useAuth(), { wrapper });
+
+    let loginRes;
+    await act(async () => {
+      loginRes = await result.current.iniciarSesion('admin@duoc.cl', 'admin123');
+    });
+
+    expect(loginRes.ok).toBe(false);
+    expect(result.current.usuario).toBeNull();
+
+    let registroRes;
+    await act(async () => {
+      registroRes = await result.current.registrarUsuario({
+        nombre: 'Offline',
+        email: 'offline@duocuc.cl',
+        edad: 20,
+        password: 'password123',
+      });
+    });
+
+    expect(registroRes.ok).toBe(false);
   });
 });

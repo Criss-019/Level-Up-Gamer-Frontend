@@ -1,6 +1,5 @@
 import AdminLayout from '../../components/AdminLayout'
 import {
-  PRODUCTOS_INICIALES,
   USUARIOS_INICIALES,
   BLOGS_INICIALES
 } from '../../js/data'
@@ -26,13 +25,13 @@ function AdminRespaldos() {
   }
 
   const resetearDatosSistema = () => {
-    if (confirm('¿Estás seguro de restablecer todos los datos a sus valores iniciales?')) {
-      localStorage.setItem('productos', JSON.stringify(PRODUCTOS_INICIALES))
+    if (confirm('¿Estás seguro de restablecer los datos locales del navegador a sus valores iniciales?')) {
+      localStorage.removeItem('productos')
       localStorage.setItem('usuarios', JSON.stringify(USUARIOS_INICIALES))
       localStorage.setItem('blogs', JSON.stringify(BLOGS_INICIALES))
       localStorage.setItem('carrito', JSON.stringify([]))
       localStorage.setItem('pedidos', JSON.stringify([]))
-      alert('Sistema restablecido exitosamente a los valores iniciales por defecto.')
+      alert('Almacenamiento local restablecido exitosamente.')
     }
   }
 

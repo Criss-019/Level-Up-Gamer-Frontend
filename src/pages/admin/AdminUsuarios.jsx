@@ -1,46 +1,70 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import AdminLayout from '../../components/AdminLayout'
+import api from '../../js/api'
 
 function AdminUsuarios() {
   const [usuarios, setUsuarios] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [errorConexion, setErrorConexion] = useState('')
 
-  const cargarUsuarios = () => {
-    const users = JSON.parse(localStorage.getItem('usuarios')) || []
-    setUsuarios(users)
+  const mapearRol = (rol) => {
+    if (rol === 'ROLE_ADMIN' || rol === 'Administrador') return 'Administrador'
+    if (rol === 'ROLE_VENDEDOR' || rol === 'Vendedor') return 'Vendedor'
+    return 'Cliente'
+  }
+
+  const cargarUsuarios = async () => {
+    setCargando(true)
+    setErrorConexion('')
+    try {
+      const res = await api.get('/usuarios')
+      const lista = Array.isArray(res.data) ? res.data : []
+      setUsuarios(
+        lista.map(u => ({
+          ...u,
+          correo: u.email || u.correo,
+          tipoUsuario: mapearRol(u.rol || u.tipoUsuario)
+        }))
+      )
+    } catch (err) {
+      console.error('Error al cargar usuarios desde el backend:', err.message)
+      setErrorConexion('No se pudo cargar la lista de usuarios desde el servidor backend.')
+      setUsuarios([])
+    } finally {
+      setCargando(false)
+    }
   }
 
   useEffect(() => {
     cargarUsuarios()
   }, [])
 
-  const alternarEstadoUsuario = (run) => {
+  const alternarEstadoUsuario = async (usuarioTarget) => {
     const userStr = localStorage.getItem('usuarioActual')
     let usuarioActual = null
     if (userStr) {
       try {
         usuarioActual = JSON.parse(userStr)
-      } catch (e) {
+      } catch {
         usuarioActual = null
       }
     }
 
-    if (usuarioActual && usuarioActual.run === run) {
+    if (usuarioActual && (usuarioActual.id === usuarioTarget.id || usuarioActual.email === usuarioTarget.correo)) {
       alert('No puedes desactivar tu propia cuenta de Administrador.')
       return
     }
 
-    const nuevosUsuarios = usuarios.map(u => {
-      if (u.run === run) {
-        const nuevoEstado = !u.activo
-        alert(`Usuario ${u.nombre} ${u.apellidos} ${nuevoEstado ? 'reactivado' : 'dado de baja'}.`)
-        return { ...u, activo: nuevoEstado }
-      }
-      return u
-    })
-
-    localStorage.setItem('usuarios', JSON.stringify(nuevosUsuarios))
-    setUsuarios(nuevosUsuarios)
+    try {
+      const nuevoEstado = !(usuarioTarget.activo !== false)
+      await api.put(`/usuarios/${usuarioTarget.id}`, { ...usuarioTarget, activo: nuevoEstado })
+      alert(`Usuario ${usuarioTarget.nombre} ${usuarioTarget.apellidos || ''} ${nuevoEstado ? 'reactivado' : 'dado de baja'}.`)
+      await cargarUsuarios()
+    } catch (err) {
+      console.error('Error al actualizar usuario en el backend:', err.message)
+      alert(`Error al actualizar usuario en el servidor: ${err.message || 'Backend no disponible'}`)
+    }
   }
 
   return (
@@ -55,12 +79,18 @@ function AdminUsuarios() {
       </div>
 
       {/* TABLA DE USUARIOS */}
+      {errorConexion && (
+        <div className="alert alert-danger" role="alert">
+          <i className="bi bi-exclamation-triangle-fill me-2"></i>
+          {errorConexion}
+        </div>
+      )}
       <div className="card card-gamer p-3">
         <div className="table-responsive">
           <table className="table table-gamer table-hover">
             <thead>
               <tr>
-                <th>RUN</th>
+                <th>RUN / ID</th>
                 <th>Nombre Completo</th>
                 <th>Correo</th>
                 <th>Tipo de Usuario</th>
@@ -70,14 +100,18 @@ function AdminUsuarios() {
               </tr>
             </thead>
             <tbody>
-              {usuarios.length === 0 ? (
+              {cargando ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-4">Cargando usuarios desde el servidor...</td>
+                </tr>
+              ) : usuarios.length === 0 ? (
                 <tr>
                   <td colSpan="7" className="text-center py-4">No hay usuarios registrados.</td>
                 </tr>
               ) : (
                 usuarios.map(u => (
-                  <tr key={u.run}>
-                    <td><strong>{u.run}</strong></td>
+                  <tr key={u.id || u.run}>
+                    <td><strong>{u.run || `#${u.id}`}</strong></td>
                     <td>{u.nombre} {u.apellidos}</td>
                     <td>{u.correo}</td>
                     <td>
@@ -87,7 +121,7 @@ function AdminUsuarios() {
                     </td>
                     <td>{u.region || 'Metropolitana'}</td>
                     <td>
-                      {u.activo ? (
+                      {u.activo !== false ? (
                         <span className="badge bg-success">Activo</span>
                       ) : (
                         <span className="badge bg-secondary">Dado de baja</span>
@@ -95,11 +129,11 @@ function AdminUsuarios() {
                     </td>
                     <td>
                       <button
-                        onClick={() => alternarEstadoUsuario(u.run)}
-                        className={`btn btn-outline-${u.activo ? 'warning' : 'success'} btn-sm`}
-                        title={u.activo ? 'Dar de Baja' : 'Reactivar'}
+                        onClick={() => alternarEstadoUsuario(u)}
+                        className={`btn btn-outline-${u.activo !== false ? 'warning' : 'success'} btn-sm`}
+                        title={u.activo !== false ? 'Dar de Baja' : 'Reactivar'}
                       >
-                        <i className={`bi bi-${u.activo ? 'person-dash' : 'person-check'}`}></i>
+                        <i className={`bi bi-${u.activo !== false ? 'person-dash' : 'person-check'}`}></i>
                       </button>
                     </td>
                   </tr>

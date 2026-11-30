@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import Productos from './Productos';
+import api from '../js/api';
 
 const mockAgregarAlCarrito = vi.fn();
 vi.mock('../context/CarritoContext', () => ({
@@ -117,5 +118,20 @@ describe('Página <Productos />', () => {
     expect(mockAgregarAlCarrito).toHaveBeenCalledWith(
       expect.objectContaining({ codigo: 'JM001', nombre: 'Catan' })
     );
+  });
+
+  it('5. Muestra error y NO carga productos de localStorage si el backend falla', async () => {
+    api.get.mockRejectedValueOnce(new Error('Network Error'));
+
+    render(
+      <MemoryRouter>
+        <Productos />
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByText(/No se pudo conectar con el servidor backend/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Catan')).not.toBeInTheDocument();
   });
 });

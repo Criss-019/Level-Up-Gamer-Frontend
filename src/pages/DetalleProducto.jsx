@@ -1,15 +1,19 @@
 import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCarrito } from '../context/CarritoContext'
+import api from '../js/api'
+import { normalizarListaProductos } from '../js/productMapper'
 import '../css/styles.css'
 import '../css/tienda.css'
 import Logo from '../assets/images/Logo.png'
 
 function DetalleProducto() {
   const [searchParams] = useSearchParams()
-  const codigo = searchParams.get('codigo') || 'JM001'
+  const codigo = searchParams.get('codigo') || ''
 
   const [producto, setProducto] = useState(null)
+  const [cargando, setCargando] = useState(true)
+  const [errorConexion, setErrorConexion] = useState('')
   const [cantidad, setCantidad] = useState(1)
   const [calificacion, setCalificacion] = useState('5')
   const [nuevoComentario, setNuevoComentario] = useState('')
@@ -32,9 +36,30 @@ function DetalleProducto() {
   ])
 
   useEffect(() => {
-    const productos = JSON.parse(localStorage.getItem('productos')) || []
-    const prod = productos.find(p => p.codigo === codigo) || productos[0]
-    setProducto(prod)
+    const cargarProducto = async () => {
+      setCargando(true)
+      setErrorConexion('')
+      try {
+        const res = await api.get('/productos')
+        const productos = normalizarListaProductos(res.data)
+        const prod = codigo
+          ? productos.find(p => p.codigo === codigo || String(p.id) === String(codigo))
+          : productos[0]
+        if (!prod) {
+          setErrorConexion('Producto no encontrado en el catálogo del servidor.')
+          setProducto(null)
+        } else {
+          setProducto(prod)
+        }
+      } catch (err) {
+        console.error('Error al cargar detalle del producto:', err.message)
+        setErrorConexion('No se pudo conectar con el servidor backend para cargar el producto.')
+        setProducto(null)
+      } finally {
+        setCargando(false)
+      }
+    }
+    cargarProducto()
   }, [codigo])
 
   const formatearPrecio = (precio) => {
@@ -75,10 +100,24 @@ function DetalleProducto() {
     alert('¡Gracias por tu reseña! Ha sido publicada.')
   }
 
-  if (!producto) {
+  if (cargando) {
     return (
       <main className="container my-5 text-center">
         <h4 className="text-light">Cargando producto...</h4>
+      </main>
+    )
+  }
+
+  if (errorConexion || !producto) {
+    return (
+      <main className="container my-5">
+        <div className="alert alert-danger" role="alert">
+          <i className="bi bi-exclamation-triangle-fill me-2"></i>
+          {errorConexion || 'Producto no disponible.'}
+        </div>
+        <Link to="/productos" className="btn btn-outline-electric btn-sm">
+          &larr; Volver al Catálogo
+        </Link>
       </main>
     )
   }

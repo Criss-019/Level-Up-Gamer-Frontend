@@ -62,6 +62,21 @@ describe('Componente <AdminLayout />', () => {
     expect(window.alert).toHaveBeenCalledWith(
       expect.stringMatching(/Acceso (denegado|restringido)/i)
     );
-    expect(mockNavigate).toHaveBeenCalledWith('/login');
+    expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true });
+  });
+
+  it('3. Redirige al Home si un Vendedor intenta entrar por URL directa a vistas exclusivas de Administrador', () => {
+    mockUsuario = { nombre: 'Carlos Vendedor', tipoUsuario: 'Vendedor' };
+
+    render(
+      <MemoryRouter>
+        <AdminLayout activeTab="usuarios">
+          <div data-testid="vista-usuarios">Gestión Usuarios</div>
+        </AdminLayout>
+      </MemoryRouter>
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true });
+    expect(screen.queryByTestId('vista-usuarios')).not.toBeInTheDocument();
   });
 });

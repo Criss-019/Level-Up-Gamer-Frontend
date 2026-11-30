@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import './App.css'
 
@@ -31,17 +30,10 @@ import AdminRespaldos from './pages/admin/AdminRespaldos'
 import { AuthProvider } from './context/AuthContext'
 import { CarritoProvider } from './context/CarritoContext'
 
-// Inicialización de datos
-import { inicializarLocalStorage } from './js/data'
-
 function App() {
   const location = useLocation()
   const isAdmin = location.pathname.startsWith('/admin')
   const isHome = location.pathname === '/' || location.pathname === '/index.html'
-
-  useEffect(() => {
-    inicializarLocalStorage()
-  }, [])
 
   return (
     <AuthProvider>

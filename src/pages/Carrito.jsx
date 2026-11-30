@@ -21,6 +21,8 @@ function Carrito() {
 
   const { usuario, agregarPuntos } = useAuth()
   const [ordenGenerada, setOrdenGenerada] = useState(null)
+  const [errorCompra, setErrorCompra] = useState('')
+  const [procesando, setProcesando] = useState(false)
 
   const formatearPrecio = (precio) => {
     return new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' }).format(precio)
@@ -29,9 +31,9 @@ function Carrito() {
   const finalizarCompra = async () => {
     if (carrito.length === 0) return
 
-    let ordenId = `#LUG-${Math.floor(100000 + Math.random() * 900000)}`
+    setErrorCompra('')
+    setProcesando(true)
 
-    // Sincronizar emisión de boleta con backend REST en Spring Boot
     try {
       const payloadBoleta = {
         subtotal: subtotal,
@@ -48,36 +50,27 @@ function Carrito() {
         }))
       }
       const res = await api.post('/boletas', payloadBoleta)
-      if (res.data && res.data.id) {
-        ordenId = `#BOL-00${res.data.id}`
+      const ordenId = res.data?.id ? `#BOL-00${res.data.id}` : '#BOL-OK'
+      setOrdenGenerada(ordenId)
+
+      if (usuario && agregarPuntos) {
+        const puntosGanados = Math.floor(total / 1000)
+        if (puntosGanados > 0) {
+          agregarPuntos(puntosGanados)
+        }
       }
+
+      vaciarCarrito()
     } catch (apiErr) {
-      console.warn("Backend no disponible, registrando orden local:", apiErr.message)
+      console.error("Error al procesar compra en backend:", apiErr.message)
+      setErrorCompra(
+        apiErr.message && apiErr.status
+          ? apiErr.message
+          : 'No se pudo procesar la compra. Verifica que el servidor backend esté conectado y hayas iniciado sesión.'
+      )
+    } finally {
+      setProcesando(false)
     }
-
-    setOrdenGenerada(ordenId)
-
-    // Guardar en pedidos locales
-    const pedidos = JSON.parse(localStorage.getItem('pedidos')) || []
-    pedidos.push({
-      ordenId: ordenId,
-      fecha: new Date().toISOString().split('T')[0],
-      total: total,
-      items: carrito,
-      estado: 'En Preparación'
-    })
-    localStorage.setItem('pedidos', JSON.stringify(pedidos))
-
-    // Si hay usuario autenticado, sumar puntos por la compra
-    if (usuario && agregarPuntos) {
-      const puntosGanados = Math.floor(total / 1000)
-      if (puntosGanados > 0) {
-        agregarPuntos(puntosGanados)
-      }
-    }
-
-    // Vaciar carrito
-    vaciarCarrito()
   }
 
   return (
@@ -141,12 +134,19 @@ function Carrito() {
               <span className="precio-tag">{formatearPrecio(total)}</span>
             </div>
 
+            {errorCompra && (
+              <div className="alert alert-danger mb-3" role="alert">
+                <i className="bi bi-exclamation-triangle-fill me-2"></i>
+                {errorCompra}
+              </div>
+            )}
+
             <button
               onClick={finalizarCompra}
-              disabled={carrito.length === 0}
+              disabled={carrito.length === 0 || procesando}
               className="btn btn-neon w-100 py-3 brand-font fs-6"
             >
-              <i className="bi bi-credit-card me-2"></i> Finalizar Compra
+              <i className="bi bi-credit-card me-2"></i> {procesando ? 'Procesando...' : 'Finalizar Compra'}
             </button>
 
             {esEstudianteDuoc ? (

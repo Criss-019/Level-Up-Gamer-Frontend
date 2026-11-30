@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import api from '../js/api'
 import '../css/styles.css'
 import '../css/tienda.css'
 
@@ -9,6 +10,7 @@ function Cuenta() {
   const { usuario } = useAuth()
   const [activeTab, setActiveTab] = useState('pedidos')
   const [pedidos, setPedidos] = useState([])
+  const [errorPedidos, setErrorPedidos] = useState('')
   const [tipoSugerencia, setTipoSugerencia] = useState('producto')
   const [mensajeSugerencia, setMensajeSugerencia] = useState('')
 
@@ -19,8 +21,18 @@ function Cuenta() {
       return
     }
 
-    const pedidosGuardados = JSON.parse(localStorage.getItem('pedidos')) || []
-    setPedidos(pedidosGuardados)
+    const cargarPedidos = async () => {
+      setErrorPedidos('')
+      try {
+        const res = await api.get('/boletas')
+        setPedidos(Array.isArray(res.data) ? res.data : [])
+      } catch (err) {
+        console.error('Error al cargar historial de boletas:', err.message)
+        setErrorPedidos('No se pudo obtener tu historial de pedidos desde el servidor.')
+        setPedidos([])
+      }
+    }
+    cargarPedidos()
   }, [usuario, navigate])
 
   const handleSugerencia = (e) => {
@@ -110,6 +122,12 @@ function Cuenta() {
             {activeTab === 'pedidos' && (
               <div>
                 <h5 className="brand-font text-neon mb-3">Historial de Compras</h5>
+                {errorPedidos && (
+                  <div className="alert alert-danger" role="alert">
+                    <i className="bi bi-exclamation-triangle-fill me-2"></i>
+                    {errorPedidos}
+                  </div>
+                )}
                 <div className="table-responsive">
                   <table className="table table-dark table-hover">
                     <thead>
@@ -121,26 +139,22 @@ function Cuenta() {
                       </tr>
                     </thead>
                     <tbody>
-                      {pedidos.map((p, idx) => (
-                        <tr key={idx}>
-                          <td><strong>{p.ordenId}</strong></td>
-                          <td>{p.fecha}</td>
-                          <td><span className="badge bg-info">{p.estado || 'En Preparación'}</span></td>
-                          <td>${p.total ? p.total.toLocaleString('es-CL') : '0'} CLP</td>
+                      {pedidos.length === 0 ? (
+                        <tr>
+                          <td colSpan="4" className="text-center text-muted py-3">
+                            No tienes pedidos registrados en el servidor aún.
+                          </td>
                         </tr>
-                      ))}
-                      <tr>
-                        <td><strong>#LUG-948271</strong></td>
-                        <td>2026-08-30</td>
-                        <td><span className="badge bg-success">Entregado</span></td>
-                        <td>$79.990 CLP</td>
-                      </tr>
-                      <tr>
-                        <td><strong>#LUG-102938</strong></td>
-                        <td>2026-09-02</td>
-                        <td><span className="badge bg-warning text-dark">En Ruta</span></td>
-                        <td>$49.990 CLP</td>
-                      </tr>
+                      ) : (
+                        pedidos.map((p, idx) => (
+                          <tr key={p.id || idx}>
+                            <td><strong>{p.id ? `#BOL-00${p.id}` : p.ordenId}</strong></td>
+                            <td>{p.fecha ? new Date(p.fecha).toLocaleDateString('es-CL') : 'N/A'}</td>
+                            <td><span className="badge bg-info">{p.estado || 'PAGADA'}</span></td>
+                            <td>${p.total ? p.total.toLocaleString('es-CL') : '0'} CLP</td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>

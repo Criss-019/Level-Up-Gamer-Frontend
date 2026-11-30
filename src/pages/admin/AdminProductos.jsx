@@ -2,10 +2,13 @@ import { useState, useEffect } from 'react'
 import AdminLayout from '../../components/AdminLayout'
 import { useAuth } from '../../context/AuthContext'
 import api from '../../js/api'
+import { normalizarListaProductos } from '../../js/productMapper'
 
 function AdminProductos() {
   const { esVendedor } = useAuth()
   const [productos, setProductos] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [errorConexion, setErrorConexion] = useState('')
   const [mostrarModal, setMostrarModal] = useState(false)
   const [modoEdicion, setModoEdicion] = useState(false)
   const [productoDetalle, setProductoDetalle] = useState(null)
@@ -24,23 +27,19 @@ function AdminProductos() {
   const [errores, setErrores] = useState({})
 
   const cargarProductos = async () => {
+    setCargando(true)
+    setErrorConexion('')
     try {
       const res = await api.get('/productos')
-      if (res.data && Array.isArray(res.data) && res.data.length > 0) {
-        const mapeados = res.data.map(p => ({
-          ...p,
-          categoria: p.categoriaNombre || p.categoria || 'Gamer'
-        }))
-        setProductos(mapeados)
-        localStorage.setItem('productos', JSON.stringify(mapeados))
-        return
-      }
+      const mapeados = normalizarListaProductos(res.data)
+      setProductos(mapeados)
     } catch (err) {
-      console.warn("No se pudo cargar desde Spring Boot, cargando localStorage:", err.message)
+      console.error("Error al cargar productos desde Spring Boot:", err.message)
+      setErrorConexion('No se pudo conectar con el servidor backend. Verifica que Spring Boot esté ejecutándose.')
+      setProductos([])
+    } finally {
+      setCargando(false)
     }
-
-    const prods = JSON.parse(localStorage.getItem('productos')) || []
-    setProductos(prods)
   }
 
   useEffect(() => {
@@ -145,51 +144,33 @@ function AdminProductos() {
       activo: true
     }
 
-    // Intentar sincronizar con Backend Spring Boot
+    // Sincronizar con Backend Spring Boot (sin guardar datos falsos locales si falla)
     try {
       if (modoEdicion && form.id) {
         await api.put(`/productos/${form.id}`, payload)
+        alert(`Producto "${form.nombre}" actualizado con éxito.`)
       } else {
         await api.post('/productos', payload)
+        alert(`Producto "${form.nombre}" creado exitosamente.`)
       }
+      await cargarProductos()
+      setMostrarModal(false)
     } catch (apiErr) {
-      console.warn("No se pudo guardar en backend API, persistiendo en localStorage:", apiErr.message)
+      console.error("Error al guardar producto en el backend:", apiErr.message)
+      alert(`Error al guardar producto en el servidor: ${apiErr.message || 'Backend no disponible'}`)
     }
-
-    let nuevosProductos = [...productos]
-
-    if (modoEdicion) {
-      nuevosProductos = nuevosProductos.map(p => {
-        if (p.codigo === form.codigo) {
-          return {
-            ...p,
-            ...payload
-          }
-        }
-        return p
-      })
-      alert(`Producto "${form.nombre}" actualizado con éxito.`)
-    } else {
-      nuevosProductos.push(payload)
-      alert(`Producto "${form.nombre}" creado exitosamente.`)
-    }
-
-    localStorage.setItem('productos', JSON.stringify(nuevosProductos))
-    setProductos(nuevosProductos)
-    setMostrarModal(false)
   }
 
-  const alternarEstado = (codigo) => {
-    const nuevosProductos = productos.map(p => {
-      if (p.codigo === codigo) {
-        const nuevoEstado = !p.activo
-        alert(`Producto ${p.codigo} ${nuevoEstado ? 'reactivado' : 'dado de baja'}.`)
-        return { ...p, activo: nuevoEstado }
-      }
-      return p
-    })
-    localStorage.setItem('productos', JSON.stringify(nuevosProductos))
-    setProductos(nuevosProductos)
+  const alternarEstado = async (prod) => {
+    try {
+      const nuevoEstado = !(prod.activo !== false)
+      await api.put(`/productos/${prod.id}`, { activo: nuevoEstado })
+      alert(`Producto ${prod.codigo} ${nuevoEstado ? 'reactivado' : 'dado de baja'}.`)
+      await cargarProductos()
+    } catch (err) {
+      console.error("Error al actualizar estado en el backend:", err.message)
+      alert(`No se pudo actualizar el estado en el servidor: ${err.message || 'Backend no disponible'}`)
+    }
   }
 
   return (
@@ -213,6 +194,12 @@ function AdminProductos() {
       </div>
 
       {/* TABLA DE PRODUCTOS */}
+      {errorConexion && (
+        <div className="alert alert-danger" role="alert">
+          <i className="bi bi-exclamation-triangle-fill me-2"></i>
+          {errorConexion}
+        </div>
+      )}
       <div className="card card-gamer p-3">
         <div className="table-responsive">
           <table className="table table-gamer table-hover">
@@ -228,7 +215,11 @@ function AdminProductos() {
               </tr>
             </thead>
             <tbody>
-              {productos.length === 0 ? (
+              {cargando ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-4">Cargando productos desde el servidor...</td>
+                </tr>
+              ) : productos.length === 0 ? (
                 <tr>
                   <td colSpan="7" className="text-center py-4">No hay productos registrados.</td>
                 </tr>
@@ -276,7 +267,7 @@ function AdminProductos() {
                               <i className="bi bi-pencil-square"></i>
                             </button>
                             <button
-                              onClick={() => alternarEstado(p.codigo)}
+                              onClick={() => alternarEstado(p)}
                               className={`btn btn-outline-${p.activo !== false ? 'warning' : 'success'} btn-sm`}
                               title={p.activo !== false ? 'Dar de Baja' : 'Reactivar'}
                             >

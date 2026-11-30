@@ -10,23 +10,34 @@ vi.mock('../../context/AuthContext', () => ({
   }),
 }));
 
+vi.mock('../../js/api', () => ({
+  default: {
+    get: vi.fn((endpoint) => {
+      if (endpoint === '/productos') {
+        return Promise.resolve({
+          data: [
+            { codigo: 'JM01', nombre: 'Juego 1', stock: 10, stockCritico: 3 },
+            { codigo: 'JM02', nombre: 'Juego 2 (Critico)', stock: 2, stockCritico: 3 },
+          ],
+        });
+      }
+      if (endpoint === '/usuarios') {
+        return Promise.resolve({
+          data: [
+            { id: 1, nombre: 'User 1' },
+            { id: 2, nombre: 'User 2' },
+            { id: 3, nombre: 'User 3' },
+          ],
+        });
+      }
+      return Promise.resolve({ data: [] });
+    }),
+  },
+}));
+
 describe('Página <AdminDashboard />', () => {
   beforeEach(() => {
-    localStorage.setItem(
-      'productos',
-      JSON.stringify([
-        { codigo: 'JM01', nombre: 'Juego 1', stock: 10, stockCritico: 3 },
-        { codigo: 'JM02', nombre: 'Juego 2 (Critico)', stock: 2, stockCritico: 3 },
-      ])
-    );
-    localStorage.setItem(
-      'usuarios',
-      JSON.stringify([
-        { run: '1-9', nombre: 'User 1' },
-        { run: '2-7', nombre: 'User 2' },
-        { run: '3-5', nombre: 'User 3' },
-      ])
-    );
+    vi.clearAllMocks();
   });
 
   it('1. Renderiza el saludo de administrador y tarjetas de métricas', () => {
@@ -42,15 +53,15 @@ describe('Página <AdminDashboard />', () => {
     expect(screen.getByText(/Usuarios Registrados/i)).toBeInTheDocument();
   });
 
-  it('2. Calcula y muestra los contadores de inventario y usuarios correctamente', () => {
+  it('2. Calcula y muestra los contadores de inventario y usuarios correctamente', async () => {
     render(
       <MemoryRouter>
         <AdminDashboard />
       </MemoryRouter>
     );
 
-    expect(screen.getByText('2')).toBeInTheDocument(); // 2 productos
-    expect(screen.getByText('1')).toBeInTheDocument(); // 1 stock critico
-    expect(screen.getByText('3')).toBeInTheDocument(); // 3 usuarios
+    expect(await screen.findByText('2')).toBeInTheDocument(); // 2 productos
+    expect(await screen.findByText('1')).toBeInTheDocument(); // 1 stock critico
+    expect(await screen.findByText('3')).toBeInTheDocument(); // 3 usuarios
   });
 });

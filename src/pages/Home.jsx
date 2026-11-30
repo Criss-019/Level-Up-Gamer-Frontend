@@ -1,22 +1,35 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import api from '../js/api'
+import { normalizarListaProductos } from '../js/productMapper'
+import { BLOGS_INICIALES } from '../js/data'
 import '../css/styles.css'
 import '../css/tienda.css'
 import Logo from '../assets/images/Logo.png'
 
 function Home() {
   const [productosDestacados, setProductosDestacados] = useState([])
+  const [errorProductos, setErrorProductos] = useState('')
   const [blogs, setBlogs] = useState([])
 
   useEffect(() => {
-    // 1. Cargar 3 productos destacados activos
-    const productosGuardados = JSON.parse(localStorage.getItem('productos')) || []
-    const destacados = productosGuardados.filter(p => p.activo).slice(0, 3)
-    setProductosDestacados(destacados)
+    // 1. Cargar 3 productos destacados activos desde el backend
+    const cargarDestacados = async () => {
+      try {
+        const res = await api.get('/productos')
+        const prodsApi = normalizarListaProductos(res.data)
+        setProductosDestacados(prodsApi.filter(p => p.activo).slice(0, 3))
+        setErrorProductos('')
+      } catch (err) {
+        console.error('Error al cargar productos destacados:', err.message)
+        setProductosDestacados([])
+        setErrorProductos('No se pudieron cargar los productos destacados. Verifica que el backend esté activo.')
+      }
+    }
+    cargarDestacados()
 
-    // 2. Cargar blogs
-    const blogsGuardados = JSON.parse(localStorage.getItem('blogs')) || []
-    setBlogs(blogsGuardados)
+    // 2. Cargar blogs informativos
+    setBlogs(BLOGS_INICIALES)
   }, [])
 
   const formatearPrecio = (precio) => {
@@ -100,33 +113,42 @@ function Home() {
           </div>
 
           <div className="row" id="grid-productos-destacados">
-            {productosDestacados.map((prod) => (
-              <div key={prod.codigo} className="col-12 col-md-4 mb-3">
-                <div className="card card-gamer h-100">
-                  <div className="product-img-container">
-                    <img
-                      src={Logo}
-                      alt={prod.nombre}
-                      onError={(e) => { e.target.src = Logo }}
-                    />
-                  </div>
-                  <div className="card-body d-flex flex-column">
-                    <h5 className="brand-font text-truncate" title={prod.nombre}>
-                      {prod.nombre}
-                    </h5>
-                    <p className="text-muted small text-truncate-2 flex-grow-1">
-                      {prod.descripcion}
-                    </p>
-                    <div className="d-flex justify-content-between align-items-center mb-3">
-                      <span className="precio-tag">{formatearPrecio(prod.precio)}</span>
-                    </div>
-                    <Link to={`/detalle-producto?codigo=${prod.codigo}`} className="btn btn-outline-neon btn-sm">
-                      Ver Detalle
-                    </Link>
-                  </div>
+            {errorProductos ? (
+              <div className="col-12">
+                <div className="alert alert-danger" role="alert">
+                  <i className="bi bi-exclamation-triangle-fill me-2"></i>
+                  {errorProductos}
                 </div>
               </div>
-            ))}
+            ) : (
+              productosDestacados.map((prod) => (
+                <div key={prod.codigo} className="col-12 col-md-4 mb-3">
+                  <div className="card card-gamer h-100">
+                    <div className="product-img-container">
+                      <img
+                        src={Logo}
+                        alt={prod.nombre}
+                        onError={(e) => { e.target.src = Logo }}
+                      />
+                    </div>
+                    <div className="card-body d-flex flex-column">
+                      <h5 className="brand-font text-truncate" title={prod.nombre}>
+                        {prod.nombre}
+                      </h5>
+                      <p className="text-muted small text-truncate-2 flex-grow-1">
+                        {prod.descripcion}
+                      </p>
+                      <div className="d-flex justify-content-between align-items-center mb-3">
+                        <span className="precio-tag">{formatearPrecio(prod.precio)}</span>
+                      </div>
+                      <Link to={`/detalle-producto?codigo=${prod.codigo}`} className="btn btn-outline-neon btn-sm">
+                        Ver Detalle
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </section>
 

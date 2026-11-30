@@ -1,16 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { BLOGS_INICIALES } from '../js/data'
 import '../css/styles.css'
 import '../css/tienda.css'
 import Logo from '../assets/images/Logo.png'
 
 function Blog() {
-  const [blogs, setBlogs] = useState([])
-
-  useEffect(() => {
-    const blogsGuardados = JSON.parse(localStorage.getItem('blogs')) || []
-    setBlogs(blogsGuardados)
-  }, [])
+  const [blogs] = useState(BLOGS_INICIALES)
 
   return (
     <main className="container my-4">

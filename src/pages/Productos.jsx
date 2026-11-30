@@ -2,11 +2,14 @@ import { useState, useEffect } from 'react'
 import { useCarrito } from '../context/CarritoContext'
 import ProductoCard from '../components/ProductoCard'
 import api from '../js/api'
+import { normalizarListaProductos } from '../js/productMapper'
 import '../css/styles.css'
 import '../css/tienda.css'
 
 function Productos() {
   const [productos, setProductos] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [errorConexion, setErrorConexion] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const [categoria, setCategoria] = useState('')
   const [precioMax, setPrecioMax] = useState(1500000)
@@ -14,22 +17,19 @@ function Productos() {
 
   useEffect(() => {
     const cargar = async () => {
+      setCargando(true)
+      setErrorConexion('')
       try {
         const res = await api.get('/productos')
-        if (res.data && Array.isArray(res.data) && res.data.length > 0) {
-          const prodsApi = res.data.map(p => ({
-            ...p,
-            categoria: p.categoriaNombre || p.categoria || 'Gamer',
-            activo: p.activo !== false
-          }))
-          setProductos(prodsApi.filter(p => p.activo))
-          return
-        }
+        const prodsApi = normalizarListaProductos(res.data)
+        setProductos(prodsApi.filter(p => p.activo))
       } catch (err) {
-        console.warn("Cargando productos de contingencia local:", err.message)
+        console.error("Error al obtener productos del backend:", err.message)
+        setErrorConexion('No se pudo conectar con el servidor backend. Verifica que la API esté ejecutándose.')
+        setProductos([])
+      } finally {
+        setCargando(false)
       }
-      const prods = JSON.parse(localStorage.getItem('productos')) || []
-      setProductos(prods.filter(p => p.activo !== false))
     }
     cargar()
   }, [])
@@ -137,7 +137,18 @@ function Productos() {
         {/* LISTA DE PRODUCTOS */}
         <div className="col-lg-9">
           <div className="row" id="grid-productos">
-            {productosFiltrados.length === 0 ? (
+            {cargando ? (
+              <div className="col-12 text-center py-5">
+                <h4 className="text-info">Cargando catálogo desde el servidor...</h4>
+              </div>
+            ) : errorConexion ? (
+              <div className="col-12">
+                <div className="alert alert-danger" role="alert">
+                  <i className="bi bi-exclamation-triangle-fill me-2"></i>
+                  {errorConexion}
+                </div>
+              </div>
+            ) : productosFiltrados.length === 0 ? (
               <div className="col-12 text-center py-5">
                 <h4 className="text-secondary">No se encontraron productos con los criterios seleccionados.</h4>
               </div>

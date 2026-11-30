@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { BLOGS_INICIALES } from '../js/data'
 import '../css/styles.css'
 import '../css/tienda.css'
 import Logo from '../assets/images/Logo.png'
@@ -7,13 +7,7 @@ import Logo from '../assets/images/Logo.png'
 function DetalleBlog() {
   const [searchParams] = useSearchParams()
   const id = parseInt(searchParams.get('id')) || 1
-  const [blog, setBlog] = useState(null)
-
-  useEffect(() => {
-    const blogs = JSON.parse(localStorage.getItem('blogs')) || []
-    const encontrado = blogs.find(b => b.id === id) || blogs[0]
-    setBlog(encontrado)
-  }, [id])
+  const blog = BLOGS_INICIALES.find(b => b.id === id) || BLOGS_INICIALES[0]
 
   if (!blog) {
     return (

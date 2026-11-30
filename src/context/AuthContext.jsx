@@ -1,26 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { USUARIOS_INICIALES } from "../js/data";
 import api from "../js/api";
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-  // 1. Cargar usuarios guardados en localStorage (con fallback)
-  const [usuariosBD, setUsuariosBD] = useState(() => {
-    try {
-      const guardados = localStorage.getItem("usuarios");
-      if (guardados) {
-        return JSON.parse(guardados);
-      }
-      localStorage.setItem("usuarios", JSON.stringify(USUARIOS_INICIALES));
-      return USUARIOS_INICIALES;
-    } catch (error) {
-      console.error("Error al leer 'usuarios' de localStorage:", error);
-      return USUARIOS_INICIALES || [];
-    }
-  });
-
-  // 2. Token JWT
+  // 1. Token JWT persistente para recargas de página
   const [token, setToken] = useState(() => {
     try {
       return localStorage.getItem("token") || "";
@@ -29,7 +13,7 @@ export const AuthProvider = ({ children }) => {
     }
   });
 
-  // 3. Cargar la sesión actual desde localStorage (persistencia ante recargas de página)
+  // 2. Cargar la sesión actual desde localStorage (persistencia ante recargas de página)
   const [usuario, setUsuario] = useState(() => {
     try {
       const sesion = localStorage.getItem("usuarioSesion") || localStorage.getItem("usuarioActual");
@@ -41,15 +25,6 @@ export const AuthProvider = ({ children }) => {
   });
 
   const [mostrarModalSalir, setMostrarModalSalir] = useState(false);
-
-  // Sincronizar Base de Datos local con localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem("usuarios", JSON.stringify(usuariosBD));
-    } catch (error) {
-      console.error("Error al guardar usuarios en localStorage:", error);
-    }
-  }, [usuariosBD]);
 
   // Sincronizar Sesión activa y Token con localStorage
   useEffect(() => {
@@ -81,7 +56,7 @@ export const AuthProvider = ({ children }) => {
     return "Cliente";
   };
 
-  // Registrar usuario (Conecta con API Backend Spring Boot + Fallback local)
+  // Registrar usuario exclusivamente mediante Backend Spring Boot
   const registrarUsuario = async (datos) => {
     const {
       run = "",
@@ -108,7 +83,6 @@ export const AuthProvider = ({ children }) => {
       };
     }
 
-    // Intentar registrar en Backend REST
     try {
       const resp = await api.post("/auth/registro", {
         run: run || `R${Date.now().toString().slice(-8)}`,
@@ -123,60 +97,37 @@ export const AuthProvider = ({ children }) => {
         direccion,
         referido
       });
-      console.log("Registro exitoso en Backend REST:", resp.data);
+
+      const esDuoc =
+        emailPrincipal.endsWith("@duocuc.cl") ||
+        emailPrincipal.endsWith("@profesor.duoc.cl") ||
+        emailPrincipal.endsWith("@duoc.cl");
+
+      return {
+        ok: true,
+        msj: "¡Cuenta creada con éxito! Redirigiendo a Iniciar Sesión...",
+        usuario: {
+          ...resp.data,
+          email: emailPrincipal,
+          esDuoc,
+          descuentoDuoc: esDuoc
+        }
+      };
     } catch (apiError) {
-      console.warn("Backend no disponible o error en registro API, continuando con almacenamiento local:", apiError.message);
+      console.error("Error al registrar usuario en backend:", apiError.message);
+      return {
+        ok: false,
+        msj: apiError.status
+          ? apiError.message
+          : "No se pudo conectar con el servidor backend para registrar tu cuenta."
+      };
     }
-
-    // Verificar en BD local
-    const existe = usuariosBD.some(
-      (u) => (u.email || u.correo || "").toLowerCase() === emailPrincipal
-    );
-
-    if (existe) {
-      return { ok: false, msj: "El correo electrónico ya está registrado." };
-    }
-
-    const esDuoc =
-      emailPrincipal.endsWith("@duocuc.cl") ||
-      emailPrincipal.endsWith("@profesor.duoc.cl") ||
-      emailPrincipal.endsWith("@duoc.cl");
-
-    const puntosAsignados = referido ? 150 : 50;
-
-    const nuevoUsuario = {
-      run: run || `R${Date.now().toString().slice(-8)}`,
-      nombre: nombre.trim(),
-      apellidos: apellidos.trim(),
-      email: emailPrincipal,
-      correo: emailPrincipal,
-      edad: Number(edad) || 18,
-      fechaNacimiento,
-      password,
-      tipoUsuario: "Cliente",
-      region,
-      comuna,
-      direccion,
-      puntos: puntosAsignados,
-      puntosLevelUp: puntosAsignados,
-      esDuoc,
-      descuentoDuoc: esDuoc,
-      activo: true
-    };
-
-    setUsuariosBD((prev) => [...prev, nuevoUsuario]);
-    return {
-      ok: true,
-      msj: "¡Cuenta creada con éxito! Redirigiendo a Iniciar Sesión...",
-      usuario: nuevoUsuario
-    };
   };
 
-  // Iniciar sesión con JWT y Spring Security
+  // Iniciar sesión exclusivamente con JWT y Spring Security
   const iniciarSesion = async (emailOcorreo, password) => {
     const credencialLimpia = (emailOcorreo || "").trim().toLowerCase();
 
-    // 1. Intentar autenticar contra el Backend en Spring Boot
     try {
       const res = await api.post("/auth/login", {
         username: credencialLimpia,
@@ -211,53 +162,20 @@ export const AuthProvider = ({ children }) => {
           usuario: usuarioSesion
         };
       }
+
+      return {
+        ok: false,
+        msj: "No se recibió un token de autenticación válido."
+      };
     } catch (apiError) {
-      console.warn("Fallo en login API Spring Boot, verificando almacenamiento local:", apiError.message);
-    }
-
-    // 2. Fallback de contingencia local si el backend no está iniciado
-    const usuarioExiste = usuariosBD.find(
-      (u) => (u.email || u.correo || u.username || "").toLowerCase() === credencialLimpia
-    );
-
-    if (!usuarioExiste) {
+      console.error("Error en login contra API Spring Boot:", apiError.message);
       return {
         ok: false,
-        msj: "El correo o usuario no está registrado. Por favor regístrate.",
+        msj: apiError.status
+          ? apiError.message
+          : "No se pudo conectar con el servidor backend. Verifica que la API esté activa."
       };
     }
-
-    if (usuarioExiste.password !== password) {
-      return {
-        ok: false,
-        msj: "La contraseña es incorrecta.",
-      };
-    }
-
-    if (usuarioExiste.activo === false) {
-      return {
-        ok: false,
-        msj: "Tu cuenta ha sido dada de baja. Contacta a soporte.",
-      };
-    }
-
-    const usuarioNormalizado = {
-      ...usuarioExiste,
-      tipoUsuario: normalizarRol(usuarioExiste.tipoUsuario),
-      email: usuarioExiste.email || usuarioExiste.correo,
-      correo: usuarioExiste.correo || usuarioExiste.email,
-      puntos: usuarioExiste.puntos ?? usuarioExiste.puntosLevelUp ?? 0,
-      puntosLevelUp: usuarioExiste.puntosLevelUp ?? usuarioExiste.puntos ?? 0,
-      esDuoc: usuarioExiste.esDuoc ?? usuarioExiste.descuentoDuoc ?? false,
-      descuentoDuoc: usuarioExiste.descuentoDuoc ?? usuarioExiste.esDuoc ?? false,
-    };
-
-    setUsuario(usuarioNormalizado);
-    return {
-      ok: true,
-      msj: `¡Bienvenido ${usuarioNormalizado.nombre}!`,
-      usuario: usuarioNormalizado
-    };
   };
 
   // Cerrar sesión
@@ -289,21 +207,11 @@ export const AuthProvider = ({ children }) => {
 
       const puntosActuales = Number(prevUsuario.puntos || prevUsuario.puntosLevelUp) || 0;
       const nuevosPuntos = puntosActuales + puntosASumar;
-      const usuarioActualizado = {
+      return {
         ...prevUsuario,
         puntos: nuevosPuntos,
         puntosLevelUp: nuevosPuntos
       };
-
-      setUsuariosBD((prevBD) =>
-        prevBD.map((u) => {
-          const uEmail = (u.email || u.correo || "").toLowerCase();
-          const actEmail = (usuarioActualizado.email || usuarioActualizado.correo || "").toLowerCase();
-          return uEmail === actEmail ? usuarioActualizado : u;
-        })
-      );
-
-      return usuarioActualizado;
     });
 
     return { ok: true, msj: `¡Has acumulado ${puntosASumar} puntos LevelUp!` };
@@ -318,7 +226,6 @@ export const AuthProvider = ({ children }) => {
       value={{
         usuario,
         token,
-        usuariosBD,
         esAdmin,
         esVendedor,
         esCliente,

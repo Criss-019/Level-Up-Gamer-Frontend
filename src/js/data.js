@@ -200,27 +200,8 @@ const USUARIOS_INICIALES = [
   }
 ];
 
-// ! Función que inicializa los datos en localStorage si no existen
-function inicializarLocalStorage() {
-  if (!localStorage.getItem("productos")) {
-    localStorage.setItem("productos", JSON.stringify(PRODUCTOS_INICIALES));
-  }
-  if (!localStorage.getItem("usuarios")) {
-    localStorage.setItem("usuarios", JSON.stringify(USUARIOS_INICIALES));
-  }
-  if (!localStorage.getItem("blogs")) {
-    localStorage.setItem("blogs", JSON.stringify(BLOGS_INICIALES));
-  }
-  if (!localStorage.getItem("carrito")) {
-    localStorage.setItem("carrito", JSON.stringify([]));
-  }
-  if (!localStorage.getItem("pedidos")) {
-    localStorage.setItem("pedidos", JSON.stringify([]));
-  }
-}
-
-// Ejecutamos la inicialización al cargar la script
-inicializarLocalStorage();
+// Utilidad de referencia vacía (los datos operativos provienen exclusivamente de Spring Boot)
+function inicializarLocalStorage() {}
 
 export {
   PRODUCTOS_INICIALES,

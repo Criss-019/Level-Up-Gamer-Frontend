@@ -11,13 +11,23 @@ function AdminLayout({ children, activeTab }) {
 
   const adminActivo = esAdmin ?? (usuario?.tipoUsuario === 'Administrador')
   const vendedorActivo = esVendedor ?? (usuario?.tipoUsuario === 'Vendedor')
+  const rutasSoloAdmin = ['dashboard', 'usuarios', 'respaldos']
+  const vendedorSinPermiso = vendedorActivo && !adminActivo && rutasSoloAdmin.includes(activeTab)
 
   useEffect(() => {
     if (!usuario || (!adminActivo && !vendedorActivo)) {
       alert('Acceso restringido. Se requieren permisos de Administrador o Vendedor para acceder a este panel.')
-      navigate('/login')
+      navigate('/', { replace: true })
+      return
     }
-  }, [usuario, adminActivo, vendedorActivo, navigate])
+    if (vendedorSinPermiso) {
+      navigate('/', { replace: true })
+    }
+  }, [usuario, adminActivo, vendedorActivo, vendedorSinPermiso, navigate])
+
+  if (!usuario || (!adminActivo && !vendedorActivo) || vendedorSinPermiso) {
+    return null
+  }
 
   const handleCerrarSesion = () => {
     cerrarSesion()
