@@ -26,6 +26,8 @@ describe('CarritoContext', () => {
     });
 
     expect(result.current.carrito).toHaveLength(1);
+    expect(result.current.carrito[0].id).toBe(101);
+    expect(result.current.carrito[0].codigo).toBe('TECL-01');
     expect(result.current.carrito[0].cantidad).toBe(2);
     expect(result.current.totalItems).toBe(2);
     expect(result.current.subtotal).toBe(100000);

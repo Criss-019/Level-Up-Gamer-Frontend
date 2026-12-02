@@ -129,13 +129,6 @@ function Login() {
               </button>
             </form>
 
-            {/* Credenciales de prueba */}
-            <div className="alert alert-dark border-secondary p-2 mt-2 text-center small">
-              <span className="text-info fw-bold d-block">Credenciales de prueba:</span>
-              <strong>Admin:</strong> admin@duoc.cl / admin123<br />
-              <strong>Cliente:</strong> juan.perez@gmail.com / user123
-            </div>
-
             {/* Registro */}
             <div className="text-center mt-3 border-top border-secondary pt-3">
               <span className="text-muted small">¿No tienes una cuenta aún?</span><br />

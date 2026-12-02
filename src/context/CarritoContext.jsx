@@ -63,6 +63,8 @@ export const CarritoProvider = ({ children }) => {
   // Agregar producto al carrito con validación de stock
   const agregarAlCarrito = (producto, cantidadDeseada = 1) => {
     const prodId = producto.codigo || producto.id || producto.idProducto;
+    const numericId = Number(producto.id);
+    const idNumerico = Number.isInteger(numericId) && numericId > 0 ? numericId : null;
     const stockDisponible = producto.stock !== undefined ? producto.stock : 10;
 
     let agregadoExitoso = false;
@@ -96,8 +98,8 @@ export const CarritoProvider = ({ children }) => {
         ...prev,
         {
           codigo: prodId,
-          id: prodId,
-          idProducto: prodId,
+          id: idNumerico,
+          idProducto: idNumerico,
           nombre: producto.nombre,
           precio: producto.precio,
           imagen: producto.imagen || "img/Logo.png",

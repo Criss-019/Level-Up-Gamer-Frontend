@@ -40,14 +40,17 @@ function Carrito() {
         descuento: descuento,
         total: total,
         usuarioId: usuario?.id || null,
-        items: carrito.map(item => ({
-          productoId: item.id || null,
-          productoCodigo: item.codigo,
-          productoNombre: item.nombre,
-          cantidad: item.cantidad,
-          precioUnitario: item.precio,
-          subtotal: item.precio * item.cantidad
-        }))
+        items: carrito.map(item => {
+          const numericId = Number(item.id)
+          return {
+            productoId: Number.isInteger(numericId) && numericId > 0 ? numericId : null,
+            productoCodigo: item.codigo,
+            productoNombre: item.nombre,
+            cantidad: item.cantidad,
+            precioUnitario: item.precio,
+            subtotal: item.precio * item.cantidad
+          }
+        })
       }
       const res = await api.post('/boletas', payloadBoleta)
       const ordenId = res.data?.id ? `#BOL-00${res.data.id}` : '#BOL-OK'

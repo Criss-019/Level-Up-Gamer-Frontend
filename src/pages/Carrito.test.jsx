@@ -157,4 +157,46 @@ describe('Página <Carrito />', () => {
     expect(await screen.findByText(/No se pudo procesar la compra/i)).toBeInTheDocument();
     expect(mockVaciarCarrito).not.toHaveBeenCalled();
   });
+
+  it('6. Envía productoId numérico o null (nunca código string) al emitir boleta', async () => {
+    api.post.mockResolvedValueOnce({ data: { id: 99 } });
+    mockUsuarioState = { id: 3, nombre: 'Juan' };
+    mockCarritoState = [
+      {
+        id: 'JM001',
+        codigo: 'JM001',
+        nombre: 'Catan',
+        precio: 29990,
+        cantidad: 1,
+        stock: 15,
+      },
+      {
+        id: 3,
+        codigo: 'AC001',
+        nombre: 'Controlador Xbox',
+        precio: 59990,
+        cantidad: 1,
+        stock: 20,
+      },
+    ];
+
+    render(
+      <MemoryRouter>
+        <Carrito />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /finalizar compra/i }));
+
+    expect(await screen.findByText(/Orden ID: #BOL-0099/i)).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledWith(
+      '/boletas',
+      expect.objectContaining({
+        items: [
+          expect.objectContaining({ productoId: null, productoCodigo: 'JM001' }),
+          expect.objectContaining({ productoId: 3, productoCodigo: 'AC001' }),
+        ],
+      })
+    );
+  });
 });
